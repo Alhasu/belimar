@@ -181,6 +181,15 @@ tbody td{ font-size:19px; }
 .pill{ font-size:17px; }
 .estado, .aviso{ font-size:17px; }
 @media (max-width:600px){ tbody td::before{ font-size:14px; } }
+
+/* Encabezado de cada mes */
+tbody tr.mes td{ display:block; background:var(--ink); color:#fff; padding:12px 14px; font-weight:900; font-size:18px; text-transform:capitalize; letter-spacing:.02em; }
+tbody tr.mes .det{ float:right; color:var(--blue); font-size:16px; }
+@media (max-width:600px){
+  tbody tr.mes{ background:var(--ink); border:0; box-shadow:none; padding:0; margin-bottom:12px; border-radius:10px; overflow:hidden; }
+  tbody tr.mes td{ display:block; }
+  tbody tr.mes .det{ display:block; float:none; margin-top:4px; font-size:15px; }
+}
 </style>
 </head>
 <body>
@@ -236,13 +245,7 @@ tbody td{ font-size:19px; }
         </tr>
       </thead>
       <tbody id="body"></tbody>
-      <tfoot>
-        <tr>
-          <td colspan="2">TOTAL · <span id="count">0</span> visitas</td>
-          <td class="monto"><span id="total">0</span><i>$</i></td>
-          <td colspan="2"></td>
-        </tr>
-      </tfoot>
+      <tfoot id="foot"></tfoot>
     </table>
   </div>
 
@@ -285,7 +288,7 @@ const hoy = () => { const d = new Date(), z = n => String(n).padStart(2, "0"); r
 
 const el = {
   form: $("#form"), tipo: $("#tipo"), monto: $("#monto"), fecha: $("#fecha"), btn: $("#guardar"),
-  body: $("#body"), count: $("#count"), total: $("#total"), aviso: $("#aviso"), estado: $("#estado")
+  body: $("#body"), foot: $("#foot"), aviso: $("#aviso"), estado: $("#estado")
 };
 el.fecha.value = hoy();
 
@@ -301,20 +304,50 @@ function aviso(msg, tipo = "error") {
 function render() {
   const lista = [...visitas].sort((a, b) =>
     String(a.fecha).localeCompare(String(b.fecha)) || (a.creado || 0) - (b.creado || 0));
-  const total = lista.reduce((s, v) => s + (Number(v.monto) || 0), 0);
-  el.count.textContent = fmtNum(lista.length);
-  el.total.textContent = fmtNum(total);
   if (!lista.length) {
     el.body.innerHTML = `<tr><td colspan="5" class="empty">Aún no hay visitas registradas. Usa el formulario de arriba para empezar.</td></tr>`;
+    el.foot.innerHTML = "";
     return;
   }
-  el.body.innerHTML = lista.map((v, i) => `
+  const MESES = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+  const meses = {};
+  const anios = {};
+  lista.forEach(v => {
+    const clave = String(v.fecha).slice(0, 7);
+    const anio = clave.slice(0, 4);
+    (meses[clave] ||= []).push(v);
+    anios[anio] ||= { n: 0, total: 0 };
+    anios[anio].n++;
+    anios[anio].total += Number(v.monto) || 0;
+  });
+
+  let html = "";
+  let n = 0;
+  for (const clave in meses) {
+    const grupo = meses[clave];
+    const [anio, mes] = clave.split("-");
+    const sub = grupo.reduce((s, v) => s + (Number(v.monto) || 0), 0);
+    const txt = grupo.length === 1 ? "visita" : "visitas";
+    html += `<tr class="mes"><td colspan="5">${MESES[Number(mes) - 1]} ${anio}<span class="det">${grupo.length} ${txt} · ${fmtNum(sub)} $</span></td></tr>`;
+    grupo.forEach(v => {
+      n++;
+      html += `
     <tr>
-      <td class="c"><span class="idx">${i + 1}</span></td>
+      <td class="c"><span class="idx">${n}</span></td>
       <td data-label="Tipo"><span class="pill">${esc(v.tipo)}</span></td>
       <td class="monto" data-label="Monto"><b>${fmtNum(v.monto)}</b><i>$</i></td>
       <td data-label="Fecha">${esc(fechaTexto(v.fecha))}</td>
       <td class="acc"><button class="btn ghost mini" data-del data-id="${esc(v.id)}">Eliminar</button></td>
+    </tr>`;
+    });
+  }
+  el.body.innerHTML = html;
+
+  el.foot.innerHTML = Object.entries(anios).map(([anio, d]) => `
+    <tr>
+      <td colspan="2">TOTAL ${anio} · ${d.n} ${d.n === 1 ? "visita" : "visitas"}</td>
+      <td class="monto"><span>${fmtNum(d.total)}</span><i>$</i></td>
+      <td colspan="2"></td>
     </tr>`).join("");
 }
 
